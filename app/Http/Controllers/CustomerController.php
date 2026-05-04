@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
 use Illuminate\Support\Facades\Hash;
+use App\Helpers\ImageHelper; 
+
 
 class CustomerController extends Controller
 {
@@ -78,4 +80,93 @@ class CustomerController extends Controller
            'index' => $customer
        ]);
     }
+
+    public function akun($id)
+{
+    $loggedInCustomerId = Auth::user()->id;
+
+    // Cek apakah ID yang diberikan sama dengan user yang login
+    if ($id != $loggedInCustomerId) {
+        return redirect()
+            ->route('customer.akun', ['id' => $loggedInCustomerId])
+            ->with('msgError', 'Anda tidak berhak mengakses akun ini.');
+    }
+
+    $customer = Customer::where('user_id', $id)->firstOrFail();
+
+    return view('v_customer.edit', [
+        'judul'    => 'Customer',
+        'subJudul' => 'Akun Customer',
+        'edit'     => $customer
+    ]);
+}
+
+
+public function updateAkun(Request $request, $id)
+{
+    $customer = Customer::where('user_id', $id)->firstOrFail();
+
+    $rules = [
+        'nama' => 'required|max:255',
+        'hp'   => 'required|min:10|max:13',
+        'foto' => 'image|mimes:jpeg,jpg,png,gif|max:1024',
+    ];
+
+    $messages = [
+        'foto.image' => 'Format gambar harus jpeg, jpg, png, atau gif.',
+        'foto.max'   => 'Ukuran file maksimal 1024 KB.',
+    ];
+
+    // Validasi tambahan jika data berubah
+    if ($request->email != $customer->user->email) {
+        $rules['email'] = 'required|max:255|email|unique:users,email';
+    }
+
+    if ($request->alamat != $customer->alamat) {
+        $rules['alamat'] = 'required';
+    }
+
+    if ($request->pos != $customer->pos) {
+        $rules['pos'] = 'required';
+    }
+
+    $validatedData = $request->validate($rules, $messages);
+
+    // Upload foto
+    if ($request->file('foto')) {
+
+        // Hapus foto lama
+        if ($customer->user->foto) {
+            $oldImagePath = public_path('storage/img-customer/' . $customer->user->foto);
+
+            if (file_exists($oldImagePath)) {
+                unlink($oldImagePath);
+            }
+        }
+
+        $file = $request->file('foto');
+        $extension = $file->getClientOriginalExtension();
+        $fileName = date('YmdHis') . '_' . uniqid() . '.' . $extension;
+
+        $directory = 'storage/img-customer/';
+
+        // Upload + resize
+        ImageHelper::uploadAndResize($file, $directory, $fileName, 385, 400);
+
+        $validatedData['foto'] = $fileName;
+    }
+
+    // Update tabel user
+    $customer->user->update($validatedData);
+
+    // Update tabel customer
+    $customer->update([
+        'alamat' => $request->input('alamat'),
+        'pos'    => $request->input('pos'),
+    ]);
+
+    return redirect()
+        ->route('customer.akun', $id)
+        ->with('success', 'Data berhasil diperbarui');
+}
 }

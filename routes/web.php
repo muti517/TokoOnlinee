@@ -7,6 +7,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\KategoriController;
 use App\Http\Controllers\ProdukController;
 use App\http\Controllers\CustomerController;
+use App\http\Controllers\OrderController;
 
 Route::get('/', function () { 
     // return view('welcome'); 
@@ -45,7 +46,7 @@ Route::get('/produk/detail/{id}', [ProdukController::class, 'detail'])->name('pr
 Route::get('/produk/kategori/{id}', [ProdukController::class, 'produkKategori'])->name('produk.kategori'); 
 Route::get('/produk/all', [ProdukController::class, 'produkAll'])->name('produk.all'); 
 
-// ================== GOOGLE AUTH ==================
+// ================== GOOGLE AUTH ==================asz
 Route::get('/auth/redirect', [CustomerController::class, 'redirect'])->name('auth.redirect');
 
 Route::get('/auth/google/callback', [CustomerController::class, 'callback'])->name('auth.callback');
@@ -55,3 +56,20 @@ Route::post('/logout', [CustomerController::class, 'logout'])->name('logout');
 
 // Route untuk Customer
 Route::resource('backend/customer', CustomerController::class, ['as' => 'backend'])->middleware('auth');
+
+// Route untuk menampilkan halaman akun customer 
+Route::get('/customer/akun/{id}', [CustomerController::class, 'akun'])->name('customer.akun')->middleware('is.customer'); 
+Route::put('/customer/akun/{id}/update', [CustomerController::class, 'updateAkun'])->name('customer.akun.update')->middleware('is.customer'); 
+
+// Group route untuk customer 
+Route::middleware('is.customer')->group(function () { 
+    // Route untuk menampilkan halaman akun customer 
+    Route::get('/customer/akun/{id}', [CustomerController::class, 'akun']) ->name('customer.akun'); 
+ 
+    // Route untuk mengupdate data akun customer 
+    Route::put('/customer/updateakun/{id}', [CustomerController::class, 'updateAkun']) ->name('customer.updateakun'); 
+ 
+    // Route untuk menambahkan produk ke keranjang 
+    Route::post('add-to-cart/{id}', [OrderController::class, 'addToCart'])->name('order.addToCart'); 
+    Route::get('cart', [OrderController::class, 'viewCart'])->name('order.cart'); 
+}); 
